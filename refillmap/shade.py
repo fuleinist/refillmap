@@ -152,3 +152,52 @@ def park_shade_fraction(
     if total == 0:
         return 0.0
     return shaded / total
+
+
+def playground_shade_fraction(
+    feature: Feature, projection: Projection, mask: Mask, max_samples: int = 600
+) -> float:
+    """Shaded share of a playground polygon, sampled on a coarse grid."""
+    if len(feature.ring) < 3:
+        return 0.0
+    ring = [projection.xy(lat, lon) for lat, lon in feature.ring]
+    xs = [p[0] for p in ring]
+    ys = [p[1] for p in ring]
+    bbox_area = max(1.0, (max(xs) - min(xs)) * (max(ys) - min(ys)))
+    step = max(2.0, math.sqrt(bbox_area / max_samples))
+    shaded = total = 0
+    y = min(ys) + step / 2.0
+    from .geo import point_in_polygon
+
+    while y < max(ys):
+        x = min(xs) + step / 2.0
+        while x < max(xs):
+            if point_in_polygon(x, y, ring):
+                total += 1
+                if mask.sample_xy(x, y):
+                    shaded += 1
+            x += step
+        y += step
+    if total == 0:
+        return 0.0
+    return shaded / total
+
+
+def disc_shade_fraction(x: float, y: float, radius: float, mask: Mask, step: float = 2.0) -> float:
+    """Shaded share of a disc around a point, sampled on a coarse grid."""
+    if radius <= 0.0:
+        return 0.0
+    shaded = total = 0
+    gy = y - radius
+    while gy <= y + radius:
+        gx = x - radius
+        while gx <= x + radius:
+            if math.hypot(gx - x, gy - y) <= radius:
+                total += 1
+                if mask.sample_xy(gx, gy):
+                    shaded += 1
+            gx += step
+        gy += step
+    if total == 0:
+        return 0.0
+    return shaded / total

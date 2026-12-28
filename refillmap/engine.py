@@ -8,12 +8,12 @@ import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from .data import Area, SnapshotCache, load_area_file, bbox_around, live_area
+from .data import Area, SnapshotCache, load_area_file, load_playground_supplement, bbox_around, live_area
 from .geo import Mask, Projection
 from .grid import WALK_SPEED_MPS, SearchResult, WalkGrid
 from .shade import ShadeResult, compute_shade
 from .solar import SunPosition, solar_position
-from .spots import Spot, cool_spots, seat_spots, water_spots
+from .spots import Spot, cool_spots, playground_spots, seat_spots, water_spots
 from .weather import Weather, WeatherCache, best_windows, comfort_band, load_weather
 
 MAX_ORIGIN_SNAP_M = 120.0
@@ -131,7 +131,9 @@ class Engine:
         if not entry:
             raise KeyError(area_id)
         path = os.path.join(self.data_dir, entry["file"])
-        return load_area_file(path, area_id)
+        area = load_area_file(path, area_id)
+        area.features.extend(load_playground_supplement(self.data_dir, area_id))
+        return area
 
     def live_area_for(self, lat: float, lon: float, radius_m: float = 1200.0) -> Area:
         if not self.allow_live:
@@ -205,6 +207,16 @@ class Engine:
         water = self._pick(search, grid, shade.mask, prepared.projection, water_spots(area), "water")
         seats = self._pick(search, grid, shade.mask, prepared.projection, seat_spots(area), "seat")
         cool = self._pick(search, grid, shade.mask, prepared.projection, cool_spots(area, prepared.projection, shade.mask), "cool")
+        playgrounds = self._playgrounds(
+            search,
+            grid,
+            prepared.projection,
+            playground_spots(area, prepared.projection, shade.mask),
+            ox,
+            oy,
+            sun.is_day,
+            shade.mask.cell,
+        )
 
         weather = self._weather(area, when) if include_weather else None
 
@@ -233,6 +245,7 @@ class Engine:
             "grid": {"cellM": grid.cell, "width": grid.width, "height": grid.height},
             "weather": weather,
             "targets": {"water": water, "seat": seats, "cool": cool},
+            "playgrounds": playgrounds,
             "map": prepared.map_payload,
             "notes": self._notes(area, shade),
         }
@@ -333,6 +346,73 @@ class Engine:
                 "shadePct": round(100.0 * shaded_share, 0),
                 "cost": round(route.cost, 1),
             },
+        }
+
+    def _playgrounds(
+        self,
+        search: SearchResult,
+        grid: WalkGrid,
+        projection: Projection,
+        spots: list[Spot],
+        origin_x: float,
+        origin_y: float,
+        is_day: bool,
+        shade_cell: float,
+    ) -> dict:
+        rows: list[dict] = []
+        for spot in spots:
+            x, y = projection.xy(spot.lat, spot.lon)
+            index = grid.nearest_walkable(x, y, 45.0)
+            if index is None or not search.reachable(index):
+                continue
+            route = search.route(index)
+            if route is None:
+                continue
+            length = route.length_m
+            shaded_share = (route.shaded_m / length) if length > 0 else 0.0
+            score = route.cost * (1.4 - 0.6 * spot.shade_fraction)
+            route_points = [list(projection.latlon(px, py)) for px, py in route.points]
+            route_points = [[_round_coord(lat), _round_coord(lon)] for lat, lon in route_points]
+            rows.append(
+                {
+                    "spot": {
+                        "kind": "playground",
+                        "name": spot.name,
+                        "lat": _round_coord(spot.lat),
+                        "lon": _round_coord(spot.lon),
+                        "shadePct": round(100.0 * spot.shade_fraction),
+                        "shaded": spot.shaded,
+                        "note": spot.note,
+                        "tags": {
+                            k: v
+                            for k, v in spot.tags.items()
+                            if k in ("access", "opening_hours", "surface")
+                        },
+                    },
+                    "straightM": round(math.hypot(x - origin_x, y - origin_y)),
+                    "score": round(score, 1),
+                    "route": {
+                        "points": route_points,
+                        "lengthM": round(length, 0),
+                        "minutes": round(length / WALK_SPEED_MPS / 60.0, 1),
+                        "shadePct": round(100.0 * shaded_share),
+                        "cost": round(route.cost, 1),
+                    },
+                }
+            )
+        rows.sort(key=lambda row: (row["score"], row["route"]["lengthM"], row["spot"]["name"]))
+        rows = rows[:5]
+        for position, row in enumerate(rows):
+            row["rank"] = position + 1
+        note = "Shade share uses mapped trees and buildings. Unmapped trees lower the figure."
+        if not is_day:
+            note += " The sun is below the horizon. Shade values do not apply now."
+        return {
+            "count": len(spots),
+            "returned": len(rows),
+            "cellM": shade_cell,
+            "note": note,
+            "ranked": rows,
         }
 
     def _notes(self, area: Area, shade: ShadeResult) -> list[str]:
