@@ -9,6 +9,8 @@ A heatwave survival map. It finds the nearest drinking fountain, a shaded seat a
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![data](https://img.shields.io/badge/data-OSM%20%2B%20Open--Meteo-2f6f4e)
 
+![refillmap plan with the shadiest playgrounds list](docs/screenshots/hero-desktop.png)
+
 ## Why this exists
 
 On a 40 °C day the shortest walk is often the hottest one. Fountains, benches and libraries are mapped in OpenStreetMap. Shade is not. refillmap joins the two and answers one question: where do I go now?
@@ -44,6 +46,10 @@ python -m pytest
 
 ## Screenshots
 
+**Newtown at 15:00.** The shadiest playgrounds list ranks mapped playgrounds by shade at the chosen hour.
+
+![Mobile plan with the shadiest playgrounds list](docs/screenshots/hero-mobile.png)
+
 **Parramatta CBD at 15:00.** The water route is 129 m and 47% shaded. The seat route is 91 m and 59% shaded.
 
 ![Parramatta plan](docs/screenshots/parramatta-afternoon.png)
@@ -59,6 +65,7 @@ python -m pytest
 3. **Walk grid at 7 m.** Cells within 7 m of a mapped path are walkable. Park and garden polygons are walkable. Building footprints are blocked.
 4. **Route.** Dijkstra runs once from your start point. Each step costs `distance × (1 + shade_weight × exposure)`.
 5. **Ranking.** Candidate places are scored by route cost with a bonus for shade. A private or restricted place gets a penalty.
+6. **Playgrounds.** Mapped playgrounds are ranked by the sunlit share of their area at the chosen hour. Ties break by the shorter route. The top five get a route.
 
 ## Data sources
 
