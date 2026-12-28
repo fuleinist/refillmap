@@ -51,6 +51,42 @@ def test_plan_returns_three_targets(app):
         assert 0 <= route["shadePct"] <= 100
 
 
+def test_playground_ranking_newtown(app):
+    status, plan = call(app, "/api/plan", area="newtown", at="2026-11-19T14:00", weather="false")
+    assert status == 200
+    block = plan["playgrounds"]
+    assert block["count"] >= 1
+    assert 1 <= block["returned"] <= 5
+    ranked = block["ranked"]
+    assert len(ranked) == block["returned"]
+    # Ranked by sunlit share asc, then route length asc, then name.
+    keys = [(row["score"], row["route"]["lengthM"], row["spot"]["name"]) for row in ranked]
+    assert keys == sorted(keys)
+    assert ranked[0]["spot"]["shadePct"] >= ranked[-1]["spot"]["shadePct"]
+    first = ranked[0]
+    assert first["rank"] == 1
+    assert first["spot"]["kind"] == "playground"
+    assert first["spot"]["name"]
+    assert 0 <= first["spot"]["shadePct"] <= 100
+    assert isinstance(first["spot"]["shaded"], bool)
+    assert first["straightM"] > 0
+    assert first["route"]["lengthM"] > 0
+    assert len(first["route"]["points"]) >= 2
+    assert block["cellM"] == 3.0
+    assert "Shade share uses mapped trees and buildings" in block["note"]
+
+
+def test_playground_ranking_parramatta(app):
+    _, plan = call(app, "/api/plan", area="parramatta", at="2026-11-19T14:00", weather="false")
+    assert plan["playgrounds"]["count"] >= 1
+
+
+def test_playgrounds_at_night_note(app):
+    _, plan = call(app, "/api/plan", area="newtown", at="2026-11-19T02:00", weather="false")
+    assert plan["sun"]["isDay"] is False
+    assert "below the horizon" in plan["playgrounds"]["note"]
+
+
 def test_route_starts_near_the_origin(app):
     _, plan = call(app, "/api/plan", area="newtown", at="2026-11-19T13:00", weather="false")
     origin = plan["origin"]

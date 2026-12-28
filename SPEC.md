@@ -38,6 +38,11 @@ One page. Pick an area, or share a location. The page returns a plan for one hou
 - AC8 — The API returns HTTP 400 for a bad time value and HTTP 404 for an unknown area.
 - AC9 — All tests pass with `python -m pytest`.
 - AC10 — The UI is one HTML page. It draws the map on a canvas from the API payload. It uses no map tiles and no CDN.
+- AC11 — Bundled areas include playground features from OSM.
+- AC12 — `/api/plan` returns a ranked playground list with shade share and route.
+- AC13 — Polygon playgrounds use area sampling. Point playgrounds use a 12 m disc.
+- AC14 — The UI lists the top playgrounds and draws the selected route.
+- AC15 — Tests and the tier B visual gate pass.
 
 ## Non-goals
 
@@ -48,9 +53,20 @@ One page. Pick an area, or share a location. The page returns a plan for one hou
 
 ## Data
 
-- OpenStreetMap via Overpass API. ODbL licence. Objects: fountains, benches, parks, gardens, trees, tree rows, buildings, paths, libraries, shelters.
+- OpenStreetMap via Overpass API. ODbL licence. Objects: fountains, benches, parks, gardens, trees, tree rows, buildings, paths, libraries, shelters, playgrounds.
 - Open-Meteo forecast API. Free, no key. Hourly temperature, apparent temperature, UV index, humidity.
 - Sun position: NOAA solar equations. Local computation.
+
+## Playground shade
+
+A fourth view: the shadiest playgrounds for the chosen area and hour.
+
+- **Data.** OpenStreetMap `leisure=playground`, nodes and ways. Bundled areas get playgrounds from a supplement file, `data/playgrounds.json`, written once by `scripts/fetch_playgrounds.mjs` (Newtown 15, Parramatta 14 features). Live areas get them from the Overpass query like every other kind. A way is kept as a ring (`path`); a node is kept as a point (`at`). Playground ways are never dropped to a centroid.
+- **Sampling.** A playground ring with 3 or more points is sampled on a grid inside the ring; the step is `max(2.0, sqrt(bbox_area / 600))` metres, capped at 600 samples. A point playground is sampled on a 2 m grid inside a 12 m disc. The shade fraction is shaded samples over total samples; an invalid or empty ring returns 0.0. This reuses the existing 3 m shade mask; the shade model itself is unchanged.
+- **Ranking.** A candidate needs a walkable cell within 45 m of its point or centroid and a reachable route from the origin. `score = 100 × (1 − shade_fraction)`, rounded to 1 decimal. It is the sunlit share of the playground; lower is better. Sort by score ascending, then route length ascending, then name. Return the top 5. The route still uses the shade-aware search.
+- **API fields.** `GET /api/plan` adds a `playgrounds` block: `count` (playground spots in the area), `returned` (rows in `ranked`, max 5), `cellM` (shade grid), `note` (with a below-horizon sentence at night) and `ranked[]`. Each row has `rank`, `spot` (`kind`, `name`, `lat`, `lon`, `shadePct`, `shaded`, `note`, `tags`), `straightM`, `score` and `route` (`points`, `lengthM`, `minutes`, `shadePct`, `cost`). The three existing targets are unchanged.
+- **UI.** A `section.playgrounds` below the map layout lists the ranked rows as buttons with rank, name, a shade badge and walk meta. Clicking a row selects it and draws its route on the map. If the list is empty the section shows one muted message and the active target falls back to water.
+- **Limits.** Mapped playgrounds only. Tree and canopy data is incomplete, so shade figures are optimistic where trees are unmapped. The whole result is an estimate from mapped objects, not a site survey.
 
 ## Model limits
 

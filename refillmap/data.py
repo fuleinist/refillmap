@@ -58,6 +58,7 @@ KEEP_TAGS = {
     "tree_row": ("natural",),
     "park": ("leisure", "name"),
     "garden": ("leisure", "name"),
+    "playground": ("leisure", "name", "access", "opening_hours", "surface"),
     "fountain": ("amenity", "name", "access", "wheelchair", "drinking_water", "fee"),
     "bench": ("amenity", "name", "backrest", "material", "access"),
     "library": ("amenity", "name", "opening_hours", "wheelchair"),
@@ -79,6 +80,8 @@ def kind_of(tags: dict) -> str | None:
         return "park"
     if tags.get("leisure") == "garden":
         return "garden"
+    if tags.get("leisure") == "playground":
+        return "playground"
     if tags.get("natural") == "tree":
         return "tree"
     if tags.get("natural") == "tree_row":
@@ -133,6 +136,13 @@ def slim_from_osm(osm: dict) -> list[dict]:
                 continue
             features.append({"k": "tree", "at": [element["lat"], element["lon"]], "t": keep})
             continue
+        if kind == "playground" and element.get("type") == "node":
+            lat = element.get("lat")
+            lon = element.get("lon")
+            if lat is None or lon is None:
+                continue
+            features.append({"k": "playground", "at": [lat, lon], "t": keep})
+            continue
         geometry = element.get("geometry") or []
         points = [[p["lat"], p["lon"]] for p in geometry if p and p.get("lat") is not None]
         if not points:
@@ -156,6 +166,8 @@ def overpass_query(south: float, west: float, north: float, east: float) -> str:
         f'  way["amenity"="bench"]({box});\n'
         f'  way["leisure"="park"]({box});\n'
         f'  way["leisure"="garden"]({box});\n'
+        f'  node["leisure"="playground"]({box});\n'
+        f'  way["leisure"="playground"]({box});\n'
         f'  node["natural"="tree"]({box});\n'
         f'  way["natural"="tree_row"]({box});\n'
         f'  way["building"]({box});\n'
@@ -268,6 +280,21 @@ def load_area_file(path: str, area_id: str | None = None) -> Area:
         fetched_at=fetched_at,
         source=payload.get("source", "OpenStreetMap (ODbL)"),
     )
+
+
+def load_playground_supplement(data_dir: str, area_id: str) -> list[Feature]:
+    """Playground features bundled for an area, or an empty list when absent."""
+    path = os.path.join(data_dir, "playgrounds.json")
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    rows = (payload.get("areas") or {}).get(area_id) or []
+    features, _fetched_at = parse_snapshot({"features": rows})
+    return features
 
 
 def bbox_around(lat: float, lon: float, radius_m: float) -> tuple[float, float, float, float]:

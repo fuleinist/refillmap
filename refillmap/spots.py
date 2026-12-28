@@ -6,15 +6,16 @@ from dataclasses import dataclass, field
 
 from .data import Area, Feature
 from .geo import Projection, polygon_area, polygon_centroid
-from .shade import park_shade_fraction
+from .shade import disc_shade_fraction, park_shade_fraction, playground_shade_fraction
 from .geo import Mask
 
 MIN_PARK_AREA_M2 = 600.0
+PLAYGROUND_POINT_RADIUS_M = 12.0
 
 
 @dataclass
 class Spot:
-    kind: str  # water | seat | cool
+    kind: str  # water | seat | cool | playground
     name: str
     lat: float
     lon: float
@@ -115,6 +116,39 @@ def cool_spots(area: Area, projection: Projection, shade: Mask) -> list[Spot]:
                 shade_fraction=1.0,
                 indoor=True,
                 note="Indoor cool refuge",
+            )
+        )
+    return spots
+
+
+def playground_spots(area: Area, projection: Projection, shade: Mask) -> list[Spot]:
+    """One spot per mapped playground, with its shade fraction at this hour."""
+    spots: list[Spot] = []
+    for feature in area.of_kind("playground"):
+        note = ""
+        if feature.tags.get("access") in ("private", "no"):
+            note = "Restricted access."
+        if feature.point:
+            lat, lon = feature.point
+            x, y = projection.xy(lat, lon)
+            fraction = disc_shade_fraction(x, y, PLAYGROUND_POINT_RADIUS_M, shade)
+        elif len(feature.ring) >= 3:
+            ring = [projection.xy(lat, lon) for lat, lon in feature.ring]
+            cx, cy = polygon_centroid(ring)
+            lat, lon = projection.latlon(cx, cy)
+            fraction = playground_shade_fraction(feature, projection, shade)
+        else:
+            continue
+        spots.append(
+            Spot(
+                kind="playground",
+                name=_label(feature, "Playground"),
+                lat=lat,
+                lon=lon,
+                tags=feature.tags,
+                shaded=fraction >= 0.5,
+                shade_fraction=fraction,
+                note=note,
             )
         )
     return spots

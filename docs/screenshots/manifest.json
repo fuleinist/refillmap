@@ -1,0 +1,107 @@
+{
+  "url": "http://127.0.0.1:8124/?area=newtown&at=2026-12-29T15:00",
+  "tier": "B",
+  "title": "refillmap — a heatwave survival map",
+  "repo": "G:\\dev\\projects\\refillmap",
+  "gitSha": "3962a8eb16656dd64c61847264d3f5500541eef2",
+  "capturedAt": "2026-12-28T19:51:45.975Z",
+  "viewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "tool": "playwright",
+  "httpStatus": 200,
+  "screenshots": [
+    {
+      "file": "docs/screenshots/hero-desktop.png",
+      "bytes": 487425
+    },
+    {
+      "file": "docs/screenshots/hero-mobile.png",
+      "bytes": 279820
+    }
+  ],
+  "results": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": [],
+    "overflow": false,
+    "mobile": {
+      "available": true,
+      "status": 200,
+      "overflow": false,
+      "kb": 273
+    },
+    "focus": {
+      "sampled": 6,
+      "withFocusStyle": 6,
+      "samples": [
+        {
+          "tag": "SELECT",
+          "text": "Newtown, SydneyParramatta CBD",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "INPUT",
+          "text": "",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "INPUT",
+          "text": "",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "INPUT",
+          "text": "",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "INPUT",
+          "text": "",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "INPUT",
+          "text": "",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        }
+      ]
+    },
+    "reducedMotion": {
+      "available": true,
+      "matches": true,
+      "infinite": 0
+    },
+    "scene": {
+      "canvasCount": 1,
+      "fallbackExists": false,
+      "fallbackVisible": false,
+      "stats": null
+    },
+    "bundleKb": {
+      "uncompressed": {
+        "js": 19,
+        "css": 8,
+        "total": 27
+      },
+      "gzip": {
+        "jsKb": 6,
+        "cssKb": 2,
+        "totalKb": 8
+      }
+    }
+  }
+}

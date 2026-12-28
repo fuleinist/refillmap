@@ -5,9 +5,11 @@
 A heatwave survival map. It finds the nearest drinking fountain, a shaded seat and a cool public space. It routes you on the shadiest walk.
 
 ![license](https://img.shields.io/badge/license-MIT-black)
-![tests](https://img.shields.io/badge/tests-40%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-56%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![data](https://img.shields.io/badge/data-OSM%20%2B%20Open--Meteo-2f6f4e)
+
+![refillmap plan with the shadiest playgrounds list](docs/screenshots/hero-desktop.png)
 
 ## Why this exists
 
@@ -21,6 +23,7 @@ On a 40 °C day the shortest walk is often the hottest one. Fountains, benches a
 - **Self-contained map.** The page draws OpenStreetMap geometry on a canvas. No map tiles and no CDN, so it works offline.
 - **Live area fetch.** Pick any location. The app pulls a fresh Overpass extract and caches it for 7 days.
 - **Hourly comfort strip.** Open-Meteo gives apparent temperature and UV for the day. The strip names the coolest hours.
+- **Shadiest playgrounds.** Mapped playgrounds are ranked by shade at the chosen hour, then by walk time. Pick one to see its shaded route on the map.
 
 ## Quick start
 
@@ -43,6 +46,10 @@ python -m pytest
 
 ## Screenshots
 
+**Newtown at 15:00.** The shadiest playgrounds list ranks mapped playgrounds by shade at the chosen hour.
+
+![Mobile plan with the shadiest playgrounds list](docs/screenshots/hero-mobile.png)
+
 **Parramatta CBD at 15:00.** The water route is 129 m and 47% shaded. The seat route is 91 m and 59% shaded.
 
 ![Parramatta plan](docs/screenshots/parramatta-afternoon.png)
@@ -58,10 +65,11 @@ python -m pytest
 3. **Walk grid at 7 m.** Cells within 7 m of a mapped path are walkable. Park and garden polygons are walkable. Building footprints are blocked.
 4. **Route.** Dijkstra runs once from your start point. Each step costs `distance × (1 + shade_weight × exposure)`.
 5. **Ranking.** Candidate places are scored by route cost with a bonus for shade. A private or restricted place gets a penalty.
+6. **Playgrounds.** Mapped playgrounds are ranked by the sunlit share of their area at the chosen hour. Ties break by the shorter route. The top five get a route.
 
 ## Data sources
 
-- [OpenStreetMap](https://www.openstreetmap.org/) via the [Overpass API](https://overpass-api.de/). ODbL licence. Objects: fountains, benches, parks, trees, buildings, paths, libraries.
+- [OpenStreetMap](https://www.openstreetmap.org/) via the [Overpass API](https://overpass-api.de/). ODbL licence. Objects: fountains, benches, parks, trees, buildings, paths, libraries, playgrounds.
 - [Open-Meteo](https://open-meteo.com/). Free, no key. Hourly temperature, apparent temperature, UV index, humidity.
 - [NOAA solar position equations](https://gml.noaa.gov/grad/solcalc/calcdetails.html). Local computation.
 
@@ -88,10 +96,13 @@ curl "http://127.0.0.1:8099/api/plan?area=newtown&at=2026-11-19T15:00&shade=1.5&
 
 `area=here&lat=…&lon=…` fetches a live 1.2 km box from Overpass. `weather=0` skips the weather call.
 
+The plan response also carries a `playgrounds` block: the top five mapped playgrounds for the area and hour, each with a shade share, walk route and ranking score. Bundled areas read playgrounds from `data/playgrounds.json`; live areas fetch them from Overpass like every other kind.
+
 ## Limits
 
 - **Shade is an estimate.** It uses mapped objects only. In Newtown only 5 to 9 percent of walkable cells fall in mapped shade. Real street trees are often unmapped.
 - **Coarse data.** A building without a height gets 6 m. A tree without a crown width gets a 3.5 m radius. The walk grid is 7 m.
+- **Playgrounds are mapped only.** Unmapped playgrounds do not appear. Their shade share inherits the same gaps as the rest of the shade model.
 - **No private land.** The router stays on mapped paths and parks.
 - **Not medical advice.** Follow official heat and water warnings.
 - **A blank area is unobserved, not safe.**

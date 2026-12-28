@@ -1,6 +1,6 @@
 /* refillmap UI: canvas map, shaded routes, comfort strip. No libraries. */
 
-const ROUTE_COLORS = { water: "#1f7ae0", seat: "#d97706", cool: "#0f766e" };
+const ROUTE_COLORS = { water: "#1f7ae0", seat: "#d97706", cool: "#0f766e", playground: "#4d7c0f" };
 const BAND_COLORS = {
   cool: "#7fb3d5",
   mild: "#9fc98a",
@@ -14,8 +14,18 @@ const state = {
   areas: [],
   plan: null,
   active: "water",
+  playgroundIndex: 0,
   bitmap: null,
 };
+
+/* Effective active target. Falls back to water when the playground list is empty. */
+function activeKind(plan) {
+  if (state.active === "playground") {
+    const block = plan && plan.playgrounds;
+    if (!block || !Array.isArray(block.ranked) || block.ranked.length === 0) return "water";
+  }
+  return state.active;
+}
 
 const el = (id) => document.getElementById(id);
 const canvas = el("map");
@@ -158,11 +168,20 @@ function drawMap() {
 
   drawShadowLayer(project, bbox, plan);
 
-  const target = plan.targets[state.active];
-  for (const key of ["water", "seat", "cool"]) {
-    const item = plan.targets[key];
-    if (!item || key !== state.active) continue;
-    const points = item.route.points;
+  const kind = activeKind(plan);
+  const playgrounds = plan.playgrounds && Array.isArray(plan.playgrounds.ranked) ? plan.playgrounds.ranked : [];
+
+  /* Small ring for every ranked playground. */
+  for (const row of playgrounds) {
+    const [px, py] = project(row.spot.lat, row.spot.lon);
+    ctx.beginPath();
+    ctx.arc(px, py, 6, 0, Math.PI * 2);
+    ctx.strokeStyle = ROUTE_COLORS.playground;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  function strokeRoute(points, color) {
     ctx.beginPath();
     points.forEach((point, index) => {
       const [x, y] = project(point[0], point[1]);
@@ -174,9 +193,20 @@ function drawMap() {
     ctx.strokeStyle = "rgba(255,255,255,0.9)";
     ctx.lineWidth = 7.5;
     ctx.stroke();
-    ctx.strokeStyle = ROUTE_COLORS[key];
+    ctx.strokeStyle = color;
     ctx.lineWidth = 4.2;
     ctx.stroke();
+  }
+
+  let target = null;
+  if (kind === "playground") {
+    const index = Math.min(Math.max(0, state.playgroundIndex), playgrounds.length - 1);
+    const row = playgrounds[index];
+    strokeRoute(row.route.points, ROUTE_COLORS.playground);
+    target = { spot: row.spot, route: row.route };
+  } else {
+    target = plan.targets[kind];
+    if (target) strokeRoute(target.route.points, ROUTE_COLORS[kind]);
   }
 
   const [ox, oy] = project(plan.origin.lat, plan.origin.lon);
@@ -190,7 +220,7 @@ function drawMap() {
 
   if (target) {
     const [tx, ty] = project(target.spot.lat, target.spot.lon);
-    const color = ROUTE_COLORS[state.active];
+    const color = ROUTE_COLORS[kind];
     ctx.beginPath();
     ctx.arc(tx, ty, 9, 0, Math.PI * 2);
     ctx.fillStyle = color;
@@ -280,8 +310,63 @@ function renderPanel(plan) {
     : "No park, garden or library is mapped near this start point.";
 
   for (const card of document.querySelectorAll(".card")) {
-    card.classList.toggle("active", card.dataset.kind === state.active);
+    card.classList.toggle("active", card.dataset.kind === activeKind(plan));
   }
+}
+
+function renderPlaygrounds(plan) {
+  const list = el("playgroundList");
+  const note = el("playgroundNote");
+  const block = plan.playgrounds;
+  list.innerHTML = "";
+  if (!block || !Array.isArray(block.ranked) || block.ranked.length === 0) {
+    list.hidden = true;
+    note.textContent = "No mapped playgrounds in this area.";
+    return;
+  }
+  list.hidden = false;
+  block.ranked.forEach((row, index) => {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "playground-row";
+    const selected = state.active === "playground" && state.playgroundIndex === index;
+    button.setAttribute("aria-pressed", String(selected));
+
+    const rank = document.createElement("span");
+    rank.className = "pg-rank";
+    rank.textContent = `${row.rank}.`;
+
+    const body = document.createElement("span");
+    body.className = "pg-body";
+    const name = document.createElement("span");
+    name.className = "pg-name";
+    name.textContent = row.spot.name;
+    const meta = document.createElement("span");
+    meta.className = "pg-meta";
+    meta.textContent = `${row.route.minutes} min · ${Math.round(row.route.lengthM)} m walk · ${row.straightM} m away`;
+    body.appendChild(name);
+    body.appendChild(meta);
+
+    const badge = document.createElement("span");
+    badge.className = "pg-badge";
+    badge.textContent = `${row.spot.shadePct}% shade`;
+
+    button.appendChild(rank);
+    button.appendChild(body);
+    button.appendChild(badge);
+    button.addEventListener("click", () => {
+      state.active = "playground";
+      state.playgroundIndex = index;
+      renderPlaygrounds(state.plan);
+      renderPanel(state.plan);
+      drawMap();
+    });
+
+    li.appendChild(button);
+    list.appendChild(li);
+  });
+  note.textContent = block.note || "";
 }
 
 function renderComfort(plan) {
@@ -353,6 +438,7 @@ function renderAll() {
   if (!state.plan) return;
   drawMap();
   renderPanel(state.plan);
+  renderPlaygrounds(state.plan);
   renderComfort(state.plan);
   renderSun(state.plan);
   renderNotes(state.plan);
