@@ -370,7 +370,7 @@ class Engine:
                 continue
             length = route.length_m
             shaded_share = (route.shaded_m / length) if length > 0 else 0.0
-            score = route.cost * (1.4 - 0.6 * spot.shade_fraction)
+            score = round(100.0 * (1.0 - spot.shade_fraction), 1)
             route_points = [list(projection.latlon(px, py)) for px, py in route.points]
             route_points = [[_round_coord(lat), _round_coord(lon)] for lat, lon in route_points]
             rows.append(

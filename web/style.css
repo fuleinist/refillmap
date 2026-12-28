@@ -93,6 +93,7 @@ main {
   font-size: 13px;
   color: var(--muted);
   letter-spacing: 0.01em;
+  min-width: 0;
 }
 
 .field select,
@@ -104,6 +105,9 @@ main {
   border: 1px solid var(--line);
   border-radius: 9px;
   background: #fff;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
 }
 
 .slider-field output {
@@ -114,6 +118,7 @@ main {
 input[type="range"] {
   accent-color: var(--hot);
   width: 100%;
+  min-height: 44px;
 }
 
 .buttons {
@@ -314,6 +319,9 @@ button:active {
   text-decoration: underline;
   text-underline-offset: 3px;
   font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .playgrounds {
@@ -534,7 +542,7 @@ footer {
 
 @media (max-width: 900px) {
   .controls {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .layout {
@@ -543,5 +551,11 @@ footer {
 
   .buttons {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .controls {
+    grid-template-columns: 1fr;
   }
 }

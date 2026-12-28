@@ -59,9 +59,10 @@ def test_playground_ranking_newtown(app):
     assert 1 <= block["returned"] <= 5
     ranked = block["ranked"]
     assert len(ranked) == block["returned"]
-    # Ranked by score asc, then route length asc, then name.
+    # Ranked by sunlit share asc, then route length asc, then name.
     keys = [(row["score"], row["route"]["lengthM"], row["spot"]["name"]) for row in ranked]
     assert keys == sorted(keys)
+    assert ranked[0]["spot"]["shadePct"] >= ranked[-1]["spot"]["shadePct"]
     first = ranked[0]
     assert first["rank"] == 1
     assert first["spot"]["kind"] == "playground"
